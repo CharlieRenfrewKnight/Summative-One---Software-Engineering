@@ -1,0 +1,12 @@
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+coverage.xml
+# Runtime booking data is created by the app and should not be committed.
+data/bookings.csv
+data/*.tmp
+.DS_Store
