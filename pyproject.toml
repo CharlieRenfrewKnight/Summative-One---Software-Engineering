@@ -11,10 +11,11 @@ addopts = "-q"
 
 [tool.coverage.run]
 source = ["."]
-omit = ["app.py", "tests/*", "scripts/*"]
+omit = ["app.py", "tests/*"]
 
 [tool.coverage.report]
 show_missing = true
+fail_under = 90
 
 [tool.ruff]
 line-length = 100
