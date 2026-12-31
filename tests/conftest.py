@@ -4,7 +4,6 @@ import pytest
 
 from booking import Booking, Instrument
 
-#so tests dont change depending on when you run them
 FIXED_NOW = datetime(2027, 1, 11, 9, 0)
 
 
