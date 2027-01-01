@@ -1,10 +1,12 @@
 from __future__ import annotations
 
 from dataclasses import asdict, dataclass
-from datetime import datetime
+from datetime import datetime, timedelta
 
 ACTIVE = "confirmed"
 CANCELLED = "cancelled"
+MAX_DAYS_AHEAD = 28
+SLOT_MINUTES = 15
 
 
 @dataclass(frozen=True)
@@ -57,3 +59,32 @@ class Booking:
             purpose=data["purpose"],
             status=data.get("status", ACTIVE),
         )
+
+
+def _on_slot_boundary(moment: datetime) -> bool:
+    return moment.minute % SLOT_MINUTES == 0 and moment.second == 0
+
+
+def validate_booking(booking: Booking, instrument: Instrument, now: datetime) -> list[str]:
+    errors: list[str] = []
+
+    if not booking.user.strip():
+        errors.append("Please enter your name.")
+    if not booking.purpose.strip():
+        errors.append("Please describe the purpose of the booking.")
+    if not instrument.active:
+        errors.append(f"{instrument.name} is not available for booking.")
+    if booking.end <= booking.start:
+        errors.append("End time must be after start time.")
+    if booking.start < now:
+        errors.append("Bookings cannot start in the past.")
+    if booking.start > now + timedelta(days=MAX_DAYS_AHEAD):
+        errors.append(f"Bookings can be made at most {MAX_DAYS_AHEAD} days ahead.")
+    if booking.duration_hours > instrument.max_booking_hours:
+        errors.append(
+            f"{instrument.name} can be booked for at most {instrument.max_booking_hours:g} hours."
+        )
+    if not (_on_slot_boundary(booking.start) and _on_slot_boundary(booking.end)):
+        errors.append(f"Times must be on {SLOT_MINUTES}-minute boundaries.")
+
+    return errors
