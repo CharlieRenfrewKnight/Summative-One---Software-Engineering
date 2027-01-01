@@ -5,7 +5,7 @@ import re
 import uuid
 from collections.abc import Callable, Iterable
 from dataclasses import asdict, dataclass
-from datetime import datetime, timedelta
+from datetime import date, datetime, time, timedelta
 from pathlib import Path
 from typing import Protocol
 
@@ -15,10 +15,14 @@ MAX_DAYS_AHEAD = 28
 SLOT_MINUTES = 15
 MAX_TEXT_LENGTH = 200
 BOOKING_FIELDS = ["booking_id", "instrument_id", "user", "start", "end", "purpose", "status"]
+DAY_START = time(8, 0)
+DAY_END = time(18, 0)
 
 _TAG_PATTERN = re.compile(r"<[^>]*>")
 _CONTROL_CHARS = re.compile(r"[\x00-\x08\x0b-\x1f\x7f]")
 _WHITESPACE = re.compile(r"\s+")
+
+Interval = tuple[datetime, datetime]
 
 
 @dataclass(frozen=True)
@@ -252,3 +256,50 @@ class BookingService:
         now = self.clock()
         name = clean_text(user, max_length=60)
         return [b for b in self.active_bookings() if b.user == name and b.end > now]
+
+
+def _busy_intervals(instrument_id: str, bookings: Iterable[Booking]) -> list[Interval]:
+    return sorted(
+        (b.start, b.end) for b in bookings if b.is_active and b.instrument_id == instrument_id
+    )
+
+
+def free_slots(
+    instrument_id: str,
+    day: date,
+    bookings: Iterable[Booking],
+    day_start: time = DAY_START,
+    day_end: time = DAY_END,
+) -> list[Interval]:
+    window_start = datetime.combine(day, day_start)
+    window_end = datetime.combine(day, day_end)
+    gaps: list[Interval] = []
+    cursor = window_start
+
+    for start, end in _busy_intervals(instrument_id, bookings):
+        if end <= window_start or start >= window_end:
+            continue
+        if start > cursor:
+            gaps.append((cursor, min(start, window_end)))
+        cursor = max(cursor, end)
+
+    if cursor < window_end:
+        gaps.append((cursor, window_end))
+    return gaps
+
+
+def next_available(
+    instrument_id: str,
+    bookings: Iterable[Booking],
+    duration: timedelta,
+    from_time: datetime,
+    search_days: int = 14,
+) -> datetime | None:
+    bookings = list(bookings)
+    for offset in range(search_days):
+        day = from_time.date() + timedelta(days=offset)
+        for gap_start, gap_end in free_slots(instrument_id, day, bookings):
+            start = max(gap_start, from_time)
+            if gap_end - start >= duration:
+                return start
+    return None
