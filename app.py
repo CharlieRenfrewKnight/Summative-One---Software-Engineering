@@ -4,6 +4,8 @@ from datetime import date, datetime, time, timedelta
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
+import altair as alt
+import pandas as pd
 import streamlit as st
 
 from booking import (
@@ -13,6 +15,7 @@ from booking import (
     BookingError,
     BookingService,
     CsvBookingRepository,
+    free_slots,
     load_instruments,
     next_available,
 )
@@ -132,6 +135,63 @@ def render_book_tab(service: BookingService, user: str) -> None:
             )
 
 
+def render_availability_tab(service: BookingService) -> None:
+    st.subheader("Availability")
+    day = st.date_input(
+        "Show day", value=uk_now().date() + timedelta(days=1), format="DD/MM/YYYY", key="avail"
+    )
+    day_bookings = [b for b in service.active_bookings() if b.start.date() == day]
+    names = {i.instrument_id: i.name for i in service.instruments.values()}
+
+    if day_bookings:
+        chart_data = pd.DataFrame(
+            [
+                {
+                    "Instrument": names[b.instrument_id],
+                    "Start": b.start,
+                    "End": b.end,
+                    "Booked by": b.user,
+                    "Purpose": b.purpose,
+                }
+                for b in day_bookings
+            ]
+        )
+        chart = (
+            alt.Chart(chart_data)
+            .mark_bar(cornerRadius=4)
+            .encode(
+                x=alt.X(
+                    "Start:T",
+                    title="Time",
+                    axis=alt.Axis(format="%H:%M"),
+                    scale=alt.Scale(
+                        domain=[
+                            datetime.combine(day, DAY_START).isoformat(),
+                            datetime.combine(day, DAY_END).isoformat(),
+                        ]
+                    ),
+                ),
+                x2="End:T",
+                y=alt.Y("Instrument:N", sort=list(names.values()), title=None),
+                color=alt.Color("Booked by:N", legend=alt.Legend(orient="bottom")),
+                tooltip=["Instrument", "Booked by", "Purpose", "Start:T", "End:T"],
+            )
+            .properties(height=320)
+        )
+        st.altair_chart(chart, use_container_width=True)
+    else:
+        st.info("No bookings on this day. Every instrument is free 08:00 to 18:00.")
+
+    rows = []
+    for instrument in service.instruments.values():
+        if not instrument.active:
+            continue
+        gaps = free_slots(instrument.instrument_id, day, day_bookings)
+        periods = ", ".join(f"{s:%H:%M}-{e:%H:%M}" for s, e in gaps)
+        rows.append({"Instrument": instrument.name, "Free periods": periods or "Fully booked"})
+    st.dataframe(pd.DataFrame(rows), hide_index=True, use_container_width=True)
+
+
 def main() -> None:
     st.set_page_config(page_title="Instrument Booking Tracker", page_icon="🧪", layout="wide")
     service = get_service()
@@ -148,9 +208,11 @@ def main() -> None:
         )
         st.caption("Demo data only. Do not enter confidential project details.")
 
-    (book,) = st.tabs(["📅 Book"])
+    book, availability = st.tabs(["📅 Book", "🔎 Availability"])
     with book:
         render_book_tab(service, user)
+    with availability:
+        render_availability_tab(service)
 
 
 if __name__ == "__main__":
