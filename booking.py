@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import re
 from collections.abc import Iterable
 from dataclasses import asdict, dataclass
 from datetime import datetime, timedelta
@@ -8,6 +9,11 @@ ACTIVE = "confirmed"
 CANCELLED = "cancelled"
 MAX_DAYS_AHEAD = 28
 SLOT_MINUTES = 15
+MAX_TEXT_LENGTH = 200
+
+_TAG_PATTERN = re.compile(r"<[^>]*>")
+_CONTROL_CHARS = re.compile(r"[\x00-\x08\x0b-\x1f\x7f]")
+_WHITESPACE = re.compile(r"\s+")
 
 
 @dataclass(frozen=True)
@@ -97,3 +103,10 @@ def find_clashes(new: Booking, existing: Iterable[Booking]) -> list[Booking]:
         for other in existing
         if other.is_active and other.booking_id != new.booking_id and new.overlaps(other)
     ]
+
+
+def clean_text(value: str, max_length: int = MAX_TEXT_LENGTH) -> str:
+    value = _TAG_PATTERN.sub("", value)
+    value = _CONTROL_CHARS.sub("", value)
+    value = _WHITESPACE.sub(" ", value).strip()
+    return value[:max_length]
