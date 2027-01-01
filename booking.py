@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from collections.abc import Iterable
 from dataclasses import asdict, dataclass
 from datetime import datetime, timedelta
 
@@ -88,3 +89,11 @@ def validate_booking(booking: Booking, instrument: Instrument, now: datetime) ->
         errors.append(f"Times must be on {SLOT_MINUTES}-minute boundaries.")
 
     return errors
+
+
+def find_clashes(new: Booking, existing: Iterable[Booking]) -> list[Booking]:
+    return [
+        other
+        for other in existing
+        if other.is_active and other.booking_id != new.booking_id and new.overlaps(other)
+    ]
