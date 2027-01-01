@@ -2,7 +2,7 @@ from datetime import datetime
 
 import pytest
 
-from booking import Booking, Instrument
+from booking import Booking, BookingService, InMemoryBookingRepository, Instrument
 
 FIXED_NOW = datetime(2027, 1, 11, 9, 0)
 
@@ -68,3 +68,10 @@ def make_booking():
         )
 
     return _make
+
+
+@pytest.fixture
+def service(hamilton, centrifuge, retired_instrument):
+    repo = InMemoryBookingRepository()
+    instruments = {i.instrument_id: i for i in (hamilton, centrifuge, retired_instrument)}
+    return BookingService(repo, instruments, clock=lambda: FIXED_NOW)
