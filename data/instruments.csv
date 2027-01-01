@@ -1,0 +1,9 @@
+instrument_id,name,category,location,max_booking_hours,active
+HAM-01,Hamilton STAR 1,Liquid handler,Automation Lab,8,true
+HAM-02,Hamilton STAR 2,Liquid handler,Automation Lab,8,true
+ECH-01,Acoustic dispenser,Liquid handler,Automation Lab,4,true
+CEN-01,Plate centrifuge,Centrifuge,Automation Lab,2,true
+SEA-01,Plate sealer,Plate handling,Automation Lab,1,true
+DIS-01,Reagent dispenser,Liquid handler,Prep Lab,2,true
+RDR-01,Plate reader,Detection,Prep Lab,4,true
+MAC-01,Cell separator,Cell processing,Prep Lab,6,false
